@@ -1,0 +1,1410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Molecule Sandbox</title>
+<meta name="claude:search" content="An interactive organic chemistry sandbox where students drag carbon, hydrogen, oxygen, nitrogen, chlorine and bromine atoms onto a board, join them into molecules and change bonds to double or triple. Molecules tidy themselves into displayed formulae and show their formula, name and functional groups, with a 3D ball-and-stick view. A simple ChemDraw-style molecule builder in a bright sticker style.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --orange: #FF8243; --pink: #FFC0CB; --yellow: #FCE883; --teal: #069494; --teal-ink: #057A7A;
+  --orange-tint: #FFE6DA; --pink-tint: #FFEEF1; --yellow-tint: #FEF8D9; --teal-tint: #DDF2F2;
+  --ink: #1F2A2E; --muted: #56656A; --line: #E4E8E9; --bg: #FFFFFF;
+  --good: #1E9E62; --good-tint: #D8F3E4; --bad: #E2463A;
+  --b: 3px solid var(--ink);
+  --font: "Open Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+body {
+  font: 16px/1.5 var(--font); display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+sub { font-size: .68em; line-height: 0; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+
+/* top bar */
+.topbar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 2px solid var(--line); background: #fff; flex: none; }
+.topbar .brand { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-decoration: none; color: var(--ink); }
+.topbar .brand img { width: 36px; height: 36px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--yellow); object-fit: cover; flex: none; }
+.topbar .brand b { font-weight: 800; font-size: 1.05rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .brand small { display: block; font-size: .72rem; color: var(--muted); font-weight: 600; line-height: 1.2; }
+.icon-btn { width: 40px; height: 40px; border-radius: 12px; border: var(--b); background: #fff; display: grid; place-items: center; box-shadow: 0 3px 0 var(--ink); padding: 0; flex: none; font-weight: 800; font-size: 1.1rem; }
+.icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
+/* layout */
+.app { flex: 1; min-height: 0; display: grid; grid-template-columns: 100px minmax(0, 1fr) 340px; gap: 14px; padding: 14px; }
+.card { background: #fff; border: var(--b); border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
+
+/* palette */
+.palette { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 8px; overflow: auto; background: var(--teal); }
+.palette h2 { margin: 0; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: #fff; font-weight: 800; }
+.tile { width: 76px; flex: none; border: var(--b); border-radius: 16px; background: #fff; box-shadow: 0 4px 0 var(--ink); padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.ball { width: 44px; height: 44px; border-radius: 50%; border: 2.5px solid var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 1.05rem; box-shadow: inset -5px -6px 0 rgba(0,0,0,.14); }
+.tile b { font-size: .72rem; font-weight: 800; line-height: 1.1; }
+.tile small { font-size: .66rem; font-weight: 700; color: var(--muted); line-height: 1.1; }
+.ghost { position: fixed; z-index: 90; pointer-events: none; transform: translate(-50%, -50%) scale(1.1); left: 0; top: 0; }
+
+/* board */
+.board { position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border-bottom: 2px solid var(--line); background: #fff; position: relative; z-index: 2; align-items: center; }
+.tbtn { display: inline-flex; align-items: center; gap: 6px; border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; padding: 6px 11px; font-weight: 800; font-size: .86rem; box-shadow: 0 3px 0 var(--ink); line-height: 1.3; }
+.tbtn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.tbtn svg { width: 17px; height: 17px; flex: none; }
+.tbtn.on { background: var(--yellow); }
+.tbtn.erase.on { background: var(--pink); }
+.tbtn.go { background: var(--orange); }
+.tbar-gap { flex: 1; }
+#svg { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; user-select: none; -webkit-user-select: none;
+  background-color: #fff; background-image: radial-gradient(#D5DEE0 1.3px, transparent 1.5px); background-size: 24px 24px; }
+.board.erasing #svg { cursor: crosshair; }
+.atom { cursor: pointer; }
+.atom .body { transition: stroke .1s; }
+@media (hover: hover) { .atom:hover .body { stroke: var(--orange); stroke-width: 4; } .board.erasing .atom:hover .body, .board.erasing .bondhit:hover + g line { stroke: var(--bad); } }
+.bondhit { cursor: pointer; }
+.plate-bg { cursor: move; }
+.handle { cursor: grab; }
+.shake { animation: shake .45s; }
+@keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+.board-hint { position: absolute; inset: 60px 0 0 0; display: grid; place-items: center; pointer-events: none; text-align: center; padding: 20px; }
+.board-hint div { max-width: 34ch; color: var(--muted); font-weight: 700; }
+.board-hint b { display: block; font-size: 1.35rem; color: var(--ink); margin-bottom: 4px; }
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translate(-50%, 16px); opacity: 0; transition: opacity .2s, transform .2s; background: var(--ink); color: #fff; border-radius: 14px; padding: 9px 16px; font-weight: 700; font-size: .92rem; max-width: min(92%, 520px); text-align: center; pointer-events: none; z-index: 5; border: 2.5px solid var(--ink); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.bad { background: var(--bad); }
+.toast.good { background: var(--teal); }
+.zoombox { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.zoombox .icon-btn { width: 36px; height: 36px; font-size: 1.2rem; }
+
+/* panel */
+.panel { overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel h2 { margin: 0; font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.panel h2 .pill { font-size: .72rem; border: 2px solid var(--ink); border-radius: 99px; padding: 0 9px; background: var(--yellow); }
+.empty { color: var(--muted); font-weight: 600; font-size: .92rem; border: 2px dashed var(--line); border-radius: 14px; padding: 14px; }
+.note { border: 2.5px solid var(--ink); border-radius: 14px; padding: 9px 12px; font-weight: 700; font-size: .88rem; background: var(--yellow-tint); }
+.note.iso { background: var(--pink-tint); }
+.mcard { border: 2.5px solid var(--ink); border-radius: 16px; padding: 12px; box-shadow: 0 4px 0 var(--ink); background: #fff; display: grid; gap: 7px; }
+.mhead { display: flex; align-items: center; gap: 10px; }
+.tag { width: 34px; height: 34px; border-radius: 10px; border: 2.5px solid var(--ink); display: grid; place-items: center; font-weight: 800; flex: none; transform: rotate(-4deg); }
+.formula { font-size: 1.35rem; font-weight: 800; line-height: 1.1; }
+.mname { font-weight: 800; font-size: 1rem; }
+.mname.none { color: var(--muted); font-weight: 600; font-size: .88rem; }
+.series { font-size: .82rem; color: var(--muted); font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 2px solid var(--ink); border-radius: 99px; padding: 1px 9px; font-size: .76rem; font-weight: 800; }
+.warn { background: #FDE3E1; border: 2px solid var(--bad); border-radius: 10px; padding: 6px 9px; font-size: .82rem; font-weight: 700; color: #9A2219; }
+.mbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.mbtns .tbtn { padding: 4px 10px; font-size: .8rem; }
+.legend { font-size: .78rem; color: var(--muted); font-weight: 600; }
+
+/* modals */
+.modal { position: fixed; inset: 0; background: rgba(31,42,46,.5); display: grid; place-items: center; z-index: 60; padding: 14px; }
+.modal > .card { width: 100%; max-width: 1100px; max-height: 100%; overflow: auto; padding: 18px; }
+.modal h2 { margin: 0; font-size: 1.3rem; font-weight: 800; }
+.mtop { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.sub-muted { margin: 4px 0 12px; color: var(--muted); font-weight: 600; font-size: .92rem; }
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.panes.one { grid-template-columns: 1fr; }
+.pane { display: grid; gap: 8px; }
+.pane select { border: 2.5px solid var(--ink); border-radius: 12px; padding: 7px 10px; font-weight: 700; background: #fff; width: 100%; }
+.pane canvas { width: 100%; height: min(54vh, 460px); border: var(--b); border-radius: 18px; background: radial-gradient(circle at 50% 38%, #fff 0%, #EEF7F7 100%); touch-action: none; cursor: grab; display: block; }
+.pane canvas:active { cursor: grabbing; }
+.pinfo { font-weight: 700; font-size: .9rem; min-height: 1.4em; }
+.mfoot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.help-list { margin: 10px 0 14px; padding-left: 0; list-style: none; display: grid; gap: 10px; }
+.help-list li { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; }
+.help-list li span.n { flex: none; width: 28px; height: 28px; border-radius: 9px; border: 2.5px solid var(--ink); display: grid; place-items: center; font-weight: 800; background: var(--yellow); font-size: .85rem; }
+.help .card { max-width: 620px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; border: var(--b); border-radius: 16px; padding: 12px 18px; font-weight: 800; font-size: 1.05rem; background: var(--orange); box-shadow: 0 5px 0 var(--ink); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+
+footer { flex: none; text-align: center; font-size: .75rem; color: var(--muted); font-weight: 600; padding: 0 0 8px; }
+footer a { color: var(--teal-ink); }
+
+@media (max-width: 980px) {
+  body { overflow: auto; height: auto; min-height: 100dvh; }
+  .app { grid-template-columns: 1fr; grid-template-rows: auto 72vh auto; }
+  .palette { flex-direction: row; overflow-x: auto; padding: 10px; }
+  .palette h2 { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .tile { width: 70px; }
+  .panel { overflow: visible; }
+  .panes { grid-template-columns: 1fr; }
+  .pane canvas { height: 40vh; }
+}
+@media (max-width: 600px) {
+  .app { padding: 10px; gap: 10px; grid-template-rows: auto 66vh auto; }
+  .palette { gap: 6px; padding: 8px; justify-content: space-between; }
+  .palette h2 { display: none; }
+  .tile { width: auto; flex: 1 1 0; padding: 6px 2px 4px; border-radius: 12px; }
+  .tile b { display: none; }
+  .ball { width: 36px; height: 36px; font-size: .95rem; }
+  .toolbar { gap: 6px; padding: 8px; }
+  .tbtn { padding: 5px 8px; font-size: .8rem; }
+  .tbtn svg { width: 15px; height: 15px; }
+}
+.confirm .card { max-width: 420px; }
+.confirm .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="https://scienceiskhool.github.io/scienceiskhool/" target="_blank" rel="noopener">
+    <img src="https://scienceiskhool.github.io/scienceiskhool/assets/img/head.png" alt="" onerror="this.style.visibility='hidden'">
+    <span><b>Molecule Sandbox</b><small>Science is Khool · Organic chemistry</small></span>
+  </a>
+  <button class="icon-btn" id="btn-help" type="button" aria-label="How to use" title="How to use">?</button>
+</header>
+
+<main class="app">
+  <aside class="palette card" id="palette" aria-label="Atoms">
+    <h2>Atoms</h2>
+  </aside>
+
+  <section class="board card" id="board">
+    <div class="toolbar">
+      <button class="tbtn" id="t-undo" type="button" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
+      <button class="tbtn" id="t-redo" type="button" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Redo</button>
+      <button class="tbtn erase" id="t-erase" type="button" title="Eraser (E): tap an atom, bond or molecule"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4-4L14 6l6 6-9 9z"/><path d="M11 21h10"/></svg>Eraser</button>
+      <button class="tbtn" id="t-fill" type="button" title="Add H atoms wherever bonds are missing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Fill H</button>
+      <button class="tbtn" id="t-tidy" type="button" title="Tidy and line up all molecules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="m19 15 .8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Tidy</button>
+      <button class="tbtn" id="t-groups" type="button" title="Highlight functional groups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>Groups</button>
+      <span class="tbar-gap"></span>
+      <button class="tbtn" id="t-clear" type="button" title="Clear the board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></svg>Clear</button>
+    </div>
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" aria-label="Drawing board"><g id="world"></g></svg>
+    <div class="board-hint" id="hint"><div><b>Drag an atom onto the board</b>Every atom comes with its hydrogens already attached. Drag from one atom to another to bond them.</div></div>
+    <div class="zoombox">
+      <button class="icon-btn" id="z-in" type="button" aria-label="Zoom in">+</button>
+      <button class="icon-btn" id="z-out" type="button" aria-label="Zoom out">−</button>
+      <button class="icon-btn" id="z-fit" type="button" aria-label="Fit all molecules" title="Fit all"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="panel card" id="panel" aria-label="Your molecules"></aside>
+</main>
+<footer>Made for <a href="https://www.instagram.com/scienceiskhool/" target="_blank" rel="noopener">@scienceiskhool</a></footer>
+
+<!-- 3D viewer -->
+<div class="modal" id="m3d" hidden>
+  <div class="card">
+    <div class="mtop"><h2>3D ball-and-stick view</h2><button class="icon-btn" id="m3d-close" type="button" aria-label="Close">✕</button></div>
+    <p class="sub-muted">Drag to turn a molecule. Pinch or scroll to zoom. Tap <b>Bond angles</b> to show the real 3D angles.</p>
+    <div class="panes" id="panes">
+      <div class="pane"><select id="sel0" aria-label="Molecule"></select><canvas id="cv0"></canvas><div class="pinfo" id="pi0"></div></div>
+      <div class="pane" id="pane1"><select id="sel1" aria-label="Compare with"></select><canvas id="cv1"></canvas><div class="pinfo" id="pi1"></div></div>
+    </div>
+    <div class="mfoot">
+      <button class="tbtn on" id="o-spin" type="button">Spin</button>
+      <button class="tbtn" id="o-angles" type="button">Bond angles</button>
+      <button class="tbtn on" id="o-labels" type="button">Atom labels</button>
+      <button class="tbtn" id="o-link" type="button">Turn together</button>
+      <button class="tbtn" id="o-reset" type="button">Reset view</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm clear -->
+<div class="modal confirm" id="mclear" hidden>
+  <div class="card">
+    <h2>Clear the board?</h2>
+    <p class="sub-muted">Every molecule will be removed. You can still press Undo afterwards.</p>
+    <div class="row"><button class="tbtn" id="clear-no" type="button">Keep them</button><button class="tbtn go" id="clear-yes" type="button">Clear all</button></div>
+  </div>
+</div>
+
+<!-- Help -->
+<div class="modal help" id="mhelp" hidden>
+  <div class="card">
+    <div class="mtop"><h2>How to build molecules</h2><button class="icon-btn" id="help-close" type="button" aria-label="Close">✕</button></div>
+    <ul class="help-list">
+      <li><span class="n">1</span><span>Drag an atom from the side onto the board. Each atom arrives with its H atoms attached: carbon comes as CH<sub>4</sub>, oxygen as H<sub>2</sub>O.</span></li>
+      <li><span class="n">2</span><span>To join two atoms, press on one atom and drag to another. One H on each atom is removed to make room for the new bond.</span></li>
+      <li><span class="n">3</span><span>Drop a new atom straight onto an H to swap that H out (drop O on an H of CH<sub>4</sub> to make CH<sub>3</sub>OH).</span></li>
+      <li><span class="n">4</span><span>Double-tap a bond to change it: single → double → triple → single.</span></li>
+      <li><span class="n">5</span><span>Drag the coloured card behind a molecule to move it, drag ↻ to spin it, tap the double-square button to duplicate it, and tap <b>3D</b> to see its real shape and bond angles.</span></li>
+      <li><span class="n">6</span><span>Use the <b>Eraser</b> to remove an atom, bond or whole molecule. <b>Fill H</b> adds back any missing H atoms.</span></li>
+    </ul>
+    <p class="sub-muted">The board tidies each molecule after every change. It is drawn as a flat displayed formula; open 3D to see the 109.5°, 120° and 180° angles.</p>
+    <button class="btn" id="help-go" type="button">Let's build!</button>
+  </div>
+</div>
+
+<script>
+(function () {
+"use strict";
+
+/* ================= constants ================= */
+var VAL = { C: 4, H: 1, O: 2, N: 3, Cl: 1, Br: 1 };
+var NAME = { C: "Carbon", H: "Hydrogen", O: "Oxygen", N: "Nitrogen", Cl: "Chlorine", Br: "Bromine" };
+var COL = { C: "#3A4146", H: "#FFFFFF", O: "#E2463A", N: "#3D7BE0", Cl: "#1E9E62", Br: "#9B3A2E" };
+var TXT = { C: "#fff", H: "#1F2A2E", O: "#fff", N: "#fff", Cl: "#fff", Br: "#fff" };
+var GIVES = { C: "CH₄", H: "H", O: "H₂O", N: "NH₃", Cl: "HCl", Br: "HBr" };
+var PALETTE = ["C", "H", "O", "N", "Cl", "Br"];
+var PLATES = [
+  { tint: "#FFE6DA", solid: "#FF8243", line: "#F2A47C", txt: "#1F2A2E" },
+  { tint: "#DDF2F2", solid: "#069494", line: "#69BFBF", txt: "#FFFFFF" },
+  { tint: "#FFEEF1", solid: "#FFC0CB", line: "#F29AAD", txt: "#1F2A2E" },
+  { tint: "#FEF8D9", solid: "#FCE883", line: "#E0C64A", txt: "#1F2A2E" }
+];
+var GROUP = {
+  carboxyl: { chip: "–COOH carboxyl", col: "#FF8243" },
+  ester:    { chip: "–COO– ester", col: "#FF8FA6" },
+  hydroxyl: { chip: "–OH hydroxyl", col: "#22B5B5" },
+  alkene:   { chip: "C=C", col: "#F3D23C" },
+  alkyne:   { chip: "C≡C", col: "#E9B520" },
+  halo:     { chip: "halogen", col: "#5CC98E" },
+  carbonyl: { chip: "C=O carbonyl", col: "#FFAA7A" },
+  amine:    { chip: "–NH₂ amine", col: "#7FA9EE" },
+  amide:    { chip: "–CONH– amide", col: "#B99BEA" },
+  ether:    { chip: "–O– ether", col: "#8ED6D6" }
+};
+var STEM = [null, "meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec"];
+var MULT = [null, "", "di", "tri", "tetra", "penta", "hexa"];
+var LX = 70, LH = 54; // 2D bond lengths
+var STORE = "molsandbox-v1";
+
+function $(id) { return document.getElementById(id); }
+function rad(el) { return el === "H" ? 12 : (el === "Cl" || el === "Br") ? 19 : 17; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+/* ================= model ================= */
+var S = { atoms: new Map(), bonds: new Map(), next: 1 };
+var ADJ = null;
+function inval() { ADJ = null; }
+function adj() {
+  if (ADJ) return ADJ;
+  ADJ = new Map();
+  S.atoms.forEach(function (a, id) { ADJ.set(id, []); });
+  S.bonds.forEach(function (b) { ADJ.get(b.a).push({ id: b.b, bond: b }); ADJ.get(b.b).push({ id: b.a, bond: b }); });
+  return ADJ;
+}
+function nbrs(id) { return adj().get(id) || []; }
+function elOf(id) { return S.atoms.get(id).el; }
+function isH(id) { return elOf(id) === "H"; }
+function used(id) { return nbrs(id).reduce(function (s, x) { return s + x.bond.o; }, 0); }
+function free(id) { return VAL[elOf(id)] - used(id); }
+function hOf(id) { return nbrs(id).filter(function (x) { return isH(x.id); }).map(function (x) { return x.id; }); }
+function addAtom(el, x, y) { var id = S.next++; S.atoms.set(id, { id: id, el: el, x: x, y: y }); inval(); return id; }
+function addBond(a, b, o) { var id = S.next++; S.bonds.set(id, { id: id, a: a, b: b, o: o || 1 }); inval(); return id; }
+function delBond(id) { S.bonds.delete(id); inval(); }
+function delAtom(id) { if (!S.atoms.has(id)) return; nbrs(id).forEach(function (x) { S.bonds.delete(x.bond.id); }); S.atoms.delete(id); inval(); }
+function bondBetween(a, b) { var x = nbrs(a).find(function (n) { return n.id === b; }); return x ? x.bond : null; }
+function comp(id) {
+  var seen = new Set([id]), st = [id];
+  while (st.length) { var c = st.pop(); nbrs(c).forEach(function (x) { if (!seen.has(x.id)) { seen.add(x.id); st.push(x.id); } }); }
+  return Array.from(seen);
+}
+function comps() {
+  var seen = new Set(), out = [];
+  Array.from(S.atoms.keys()).sort(function (a, b) { return a - b; }).forEach(function (id) {
+    if (seen.has(id)) return;
+    var c = comp(id); c.forEach(function (i) { seen.add(i); }); out.push(c);
+  });
+  return out;
+}
+function keyOf(c) { return Math.min.apply(null, c); }
+function centroid(ids) {
+  var x = 0, y = 0; ids.forEach(function (i) { var a = S.atoms.get(i); x += a.x; y += a.y; });
+  return { x: x / ids.length, y: y / ids.length };
+}
+function addH(id, n) {
+  var a = S.atoms.get(id);
+  for (var k = 0; k < n; k++) { var t = Math.random() * Math.PI * 2; addBond(id, addAtom("H", a.x + 40 * Math.cos(t), a.y + 40 * Math.sin(t)), 1); }
+}
+function addGroup(el, x, y, nH) { var id = addAtom(el, x, y); if (el !== "H") addH(id, nH == null ? VAL[el] : nH); return id; }
+function canGive(id) { return free(id) > 0 || hOf(id).length > 0; }
+function give(id, pref) {
+  if (free(id) > 0) return;
+  var hs = hOf(id);
+  delAtom(pref != null && hs.indexOf(pref) >= 0 ? pref : hs[0]);
+}
+function hyb(id) {
+  var os = nbrs(id).map(function (x) { return x.bond.o; });
+  if (os.indexOf(3) >= 0 || os.filter(function (o) { return o === 2; }).length >= 2) return "sp";
+  if (os.indexOf(2) >= 0) return "sp2";
+  return "sp3";
+}
+
+/* ================= graph helpers ================= */
+function findRing(nodes, nf) {
+  var st = new Map(), par = new Map(), ring = null;
+  function dfs(u, p) {
+    st.set(u, 1); par.set(u, p);
+    var ns = nf(u);
+    for (var i = 0; i < ns.length && !ring; i++) {
+      var v = ns[i];
+      if (v === p) continue;
+      if (st.get(v) === 1) { var cyc = [u], w = u; while (w !== v) { w = par.get(w); cyc.push(w); } ring = cyc; return; }
+      if (!st.has(v)) dfs(v, u);
+    }
+    st.set(u, 2);
+  }
+  for (var i = 0; i < nodes.length && !ring; i++) if (!st.has(nodes[i])) dfs(nodes[i], null);
+  return ring;
+}
+function bfsFar(s, nf) {
+  var par = new Map([[s, null]]), q = [s], last = s;
+  while (q.length) { var u = q.shift(); last = u; nf(u).forEach(function (v) { if (!par.has(v)) { par.set(v, u); q.push(v); } }); }
+  return { far: last, par: par };
+}
+function longestPath(nodes, nf) {
+  var a = bfsFar(nodes[0], nf).far, r = bfsFar(a, nf), path = [], w = r.far;
+  while (w != null) { path.push(w); w = r.par.get(w); }
+  return path;
+}
+function heavyN(id) { return nbrs(id).filter(function (x) { return !isH(x.id); }).map(function (x) { return x.id; }); }
+
+/* ================= 2D layout (auto clean) ================= */
+function norm360(a) { a %= 360; return a < 0 ? a + 360 : a; }
+function cosd(a) { return Math.cos(a * Math.PI / 180); }
+function sind(a) { return Math.sin(a * Math.PI / 180); }
+function layout2D(ids) {
+  var pos = new Map();
+  var heavy = ids.filter(function (i) { return !isH(i); });
+  if (!heavy.length) { ids.forEach(function (id, i) { pos.set(id, { x: i * LH, y: 0 }); }); return pos; }
+  var L = function (a, b) { return isH(a) || isH(b) ? LH : LX; };
+  var ring = findRing(heavy, heavyN);
+  var ringSet = new Set(ring || []);
+  var parentAng = new Map(), hasParent = new Set(), queue = [], bbNext = new Map(), center = { x: 0, y: 0 };
+  if (ring) {
+    var n = ring.length, R = LX / (2 * Math.sin(Math.PI / n));
+    ring.forEach(function (id, k) { var t = 90 + 360 * k / n; pos.set(id, { x: R * cosd(t), y: R * sind(t) }); queue.push(id); });
+  } else {
+    var bb = longestPath(heavy, heavyN);
+    bb.forEach(function (id, i) { if (i < bb.length - 1) bbNext.set(id, bb[i + 1]); });
+    pos.set(bb[0], { x: 0, y: 0 }); queue.push(bb[0]);
+  }
+  // heavy subtree sizes (for ordering branches)
+  function size(id, from, seen) {
+    seen = seen || new Set(); seen.add(id);
+    var s = 1; heavyN(id).forEach(function (v) { if (v !== from && !seen.has(v) && !pos.has(v)) s += size(v, id, seen); });
+    return s;
+  }
+  while (queue.length) {
+    var c = queue.shift(), pc = pos.get(c);
+    var kids = nbrs(c).map(function (x) { return x.id; }).filter(function (id) { return !pos.has(id); });
+    if (!kids.length) continue;
+    var h = hyb(c), dirs, P = parentAng.get(c);
+    if (ringSet.has(c)) {
+      var out = Math.atan2(pc.y - center.y, pc.x - center.x) * 180 / Math.PI;
+      dirs = kids.length === 1 ? [out] : kids.length === 2 ? [out - 35, out + 35] : [out - 55, out, out + 55];
+    } else if (!hasParent.has(c)) {
+      dirs = h === "sp" ? [0, 180] : h === "sp2" ? [0, 120, 240] : (kids.length === 2 ? [0, 180] : [0, 90, 180, 270]);
+    } else {
+      dirs = h === "sp" ? [P + 180] : h === "sp2" ? [P + 120, P + 240] : [P + 180, P + 90, P + 270];
+    }
+    if (kids.length > dirs.length) {
+      var base = P == null ? 0 : P, step = 360 / (kids.length + (P == null ? 0 : 1));
+      dirs = []; for (var k = 1; k <= kids.length; k++) dirs.push(base + step * (P == null ? k - 1 : k));
+    }
+    var sizes = new Map(); kids.forEach(function (k) { sizes.set(k, isH(k) ? 0 : size(k, c)); });
+    kids.sort(function (a, b) {
+      var ba = bbNext.get(c) === a ? 1 : 0, bb2 = bbNext.get(c) === b ? 1 : 0;
+      if (ba !== bb2) return bb2 - ba;
+      return sizes.get(b) - sizes.get(a);
+    });
+    var avail = dirs.slice();
+    kids.forEach(function (kid) {
+      var pick, idx;
+      if (!avail.length) pick = (P == null ? 0 : P + 180) + 25;
+      else if (kid === bbNext.get(c) || kids.length === 1) {
+        var straight = P == null ? -1 : avail.findIndex(function (d) { return Math.abs(norm360(d) - norm360(P + 180)) < 1; });
+        if (straight >= 0 && h !== "sp2") idx = straight;
+        else { idx = 0; avail.forEach(function (d, i) { if (cosd(d) > cosd(avail[idx]) + 1e-6) idx = i; }); }
+        pick = avail.splice(idx, 1)[0];
+      } else if (!isH(kid)) {
+        idx = 0; avail.forEach(function (d, i) { if (Math.abs(sind(d)) > Math.abs(sind(avail[idx])) + 1e-6) idx = i; });
+        pick = avail.splice(idx, 1)[0];
+      } else pick = avail.shift();
+      var len = L(c, kid);
+      pos.set(kid, { x: pc.x + len * cosd(pick), y: pc.y + len * sind(pick) });
+      parentAng.set(kid, pick + 180); hasParent.add(kid); queue.push(kid);
+    });
+  }
+  ids.forEach(function (id) { if (!pos.has(id)) pos.set(id, { x: Math.random() * 40, y: Math.random() * 40 }); });
+  pos.forEach(function (p) { p.y = -p.y; });
+  return pos;
+}
+function clean(ids, anchor) {
+  ids = ids.filter(function (i) { return S.atoms.has(i); });
+  if (!ids.length) return;
+  var before = anchor || centroid(ids), pos = layout2D(ids), cx = 0, cy = 0;
+  pos.forEach(function (p) { cx += p.x; cy += p.y; }); cx /= pos.size; cy /= pos.size;
+  // keep the molecule facing the way it was built: try the four mirror images and keep the one
+  // closest to where the atoms already were (heavy atoms count most)
+  var old = centroid(ids), best = [1, 1], bestErr = Infinity;
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (f) {
+    var err = 0;
+    ids.forEach(function (i) {
+      var p = pos.get(i), a = S.atoms.get(i), wgt = isH(i) ? 0.25 : 1;
+      var dx = (p.x - cx) * f[0] - (a.x - old.x), dy = (p.y - cy) * f[1] - (a.y - old.y);
+      err += wgt * (dx * dx + dy * dy);
+    });
+    if (err < bestErr - 1e-6) { bestErr = err; best = f; }
+  });
+  ids.forEach(function (i) { var p = pos.get(i), a = S.atoms.get(i); a.x = before.x + (p.x - cx) * best[0]; a.y = before.y + (p.y - cy) * best[1]; });
+}
+
+/* ================= edits ================= */
+function fullMsg(id) {
+  var e = elOf(id);
+  return NAME[e] + " already has " + VAL[e] + " bond" + (VAL[e] > 1 ? "s" : "") + ", so it can't form another.";
+}
+var shakeId = null;
+function shake(id) { shakeId = id; renderBoard(); setTimeout(function () { shakeId = null; renderBoard(); }, 480); }
+
+function connect(s, t) {
+  function r(id) { if (isH(id)) { var p = nbrs(id)[0]; return p ? { h: p.id, pref: id } : { h: id, pref: null }; } return { h: id, pref: null }; }
+  var A = r(s), B = r(t);
+  if (A.h === B.h) { toast("Those atoms are already joined."); return; }
+  var ex = bondBetween(A.h, B.h);
+  if (ex) { cycleBond(ex.id); return; }
+  if (!canGive(A.h)) { toast(fullMsg(A.h), "bad"); shake(A.h); return; }
+  if (!canGive(B.h)) { toast(fullMsg(B.h), "bad"); shake(B.h); return; }
+  var anchor = centroid(Array.from(new Set(comp(A.h).concat(comp(B.h)))));
+  give(A.h, A.pref); give(B.h, B.pref);
+  addBond(A.h, B.h, 1);
+  clean(comp(A.h), anchor);
+  commit();
+}
+function cycleBond(bid) {
+  var b = S.bonds.get(bid); if (!b) return;
+  if (isH(b.a) || isH(b.b)) { toast("Bonds to hydrogen are always single bonds.", "bad"); return; }
+  var msg;
+  if (b.o < 3 && canGive(b.a) && canGive(b.b)) {
+    give(b.a); give(b.b); b.o++; inval();
+    msg = b.o === 2 ? "Double bond" : "Triple bond";
+  } else if (b.o === 1) {
+    var who = !canGive(b.a) ? b.a : b.b;
+    toast(NAME[elOf(who)] + " has no H left to give up, so it can't make a double bond.", "bad"); shake(who); return;
+  } else {
+    var n = b.o - 1; b.o = 1; inval(); addH(b.a, n); addH(b.b, n); msg = "Back to a single bond";
+  }
+  clean(comp(b.a)); commit(); toast(msg);
+}
+function eraseAtom(id) {
+  if (isH(id)) {
+    delAtom(id); commit();
+    toast("H removed. Tap Fill H to put missing H atoms back."); return;
+  }
+  var hv = nbrs(id).filter(function (x) { return !isH(x.id); }).map(function (x) { return { id: x.id, o: x.bond.o }; });
+  hOf(id).forEach(delAtom); delAtom(id);
+  hv.forEach(function (n) { addH(n.id, n.o); });
+  var done = new Set();
+  hv.forEach(function (n) { if (done.has(n.id)) return; var c = comp(n.id); c.forEach(function (i) { done.add(i); }); clean(c); });
+  commit();
+}
+function eraseBond(bid) {
+  var b = S.bonds.get(bid); if (!b) return;
+  if (isH(b.a) || isH(b.b)) { eraseAtom(isH(b.a) ? b.a : b.b); return; }
+  delBond(bid); addH(b.a, b.o); addH(b.b, b.o);
+  var ca = comp(b.a); clean(ca);
+  if (ca.indexOf(b.b) < 0) {
+    var cb = comp(b.b), p = centroid(ca), q = centroid(cb), dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
+    clean(cb, { x: q.x + dx / d * 40, y: q.y + dy / d * 40 });
+  }
+  commit();
+}
+function deleteMol(ids) { ids.forEach(delAtom); commit(); }
+function attachTo(tid, el) {
+  var t = S.atoms.get(tid), heavy, swapped = false;
+  if (el === "H") {
+    if (t.el === "H" && nbrs(tid).length) { toast("That H already has its one bond.", "bad"); shake(tid); return; }
+    if (t.el !== "H" && free(tid) <= 0) { toast(fullMsg(tid) + " Erase an H first.", "bad"); shake(tid); return; }
+    var anc0 = centroid(comp(tid));
+    addBond(tid, addAtom("H", t.x + 30, t.y), 1); clean(comp(tid), anc0); commit(); return;
+  }
+  var anchor = centroid(comp(tid));
+  if (t.el === "H") {
+    var p = nbrs(tid)[0];
+    if (p) { heavy = p.id; delAtom(tid); swapped = true; } else heavy = tid;
+  } else {
+    heavy = tid;
+    if (!canGive(heavy)) { toast(fullMsg(heavy), "bad"); shake(heavy); return; }
+    if (free(heavy) <= 0) swapped = true;
+    give(heavy);
+  }
+  var g = addGroup(el, t.x, t.y, VAL[el] - 1);
+  addBond(heavy, g, 1);
+  clean(comp(heavy), anchor); commit();
+  if (swapped) toast("Swapped an H for " + (el === "C" ? "–CH₃" : el === "O" ? "–OH" : el === "N" ? "–NH₂" : "–" + el), "good");
+}
+function fillAll() {
+  var n = 0, touched = [];
+  Array.from(S.atoms.keys()).forEach(function (id) {
+    if (S.atoms.has(id) && !isH(id) && free(id) > 0) { n += free(id); addH(id, free(id)); touched.push(id); }
+  });
+  if (!n) { toast("Every atom already has the right number of bonds."); return; }
+  var done = new Set();
+  touched.forEach(function (id) { if (done.has(id)) return; var c = comp(id); c.forEach(function (i) { done.add(i); }); clean(c); });
+  commit(); toast("Added " + n + " H atom" + (n > 1 ? "s" : ""), "good");
+}
+function duplicate(ids) {
+  var bb = bbox(ids), map = new Map(), dx = bb.x1 - bb.x0 + 70, dy = 0, h = bb.y1 - bb.y0 + 70;
+  function clash(ox, oy) {
+    var hit = false;
+    S.atoms.forEach(function (o) { ids.forEach(function (i) { var a = S.atoms.get(i); if (Math.hypot(a.x + ox - o.x, a.y + oy - o.y) < 60) hit = true; }); });
+    return hit;
+  }
+  for (var tries = 0; tries < 12 && clash(dx, dy); tries++) { if (tries % 2 === 0) dy += h; else { dx += bb.x1 - bb.x0 + 70; dy = 0; } }
+  ids.forEach(function (i) { var a = S.atoms.get(i); map.set(i, addAtom(a.el, a.x + dx, a.y + dy)); });
+  S.bonds.forEach(function (b) { if (map.has(b.a) && map.has(b.b)) addBond(map.get(b.a), map.get(b.b), b.o); });
+  commit(); toast("Duplicated! Change the copy to make an isomer.", "good");
+}
+function bbox(ids) {
+  var b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  ids.forEach(function (i) { var a = S.atoms.get(i), r = rad(a.el); b.x0 = Math.min(b.x0, a.x - r); b.y0 = Math.min(b.y0, a.y - r); b.x1 = Math.max(b.x1, a.x + r); b.y1 = Math.max(b.y1, a.y + r); });
+  return b;
+}
+function tidy() {
+  var cs = comps(); if (!cs.length) return;
+  cs.forEach(function (c) { clean(c); });
+  var rect = svg.getBoundingClientRect(), maxW = Math.max(520, rect.width / view.s - 80), x = 0, y = 0, rowH = 0;
+  cs.forEach(function (c) {
+    var b = bbox(c), w = b.x1 - b.x0, h = b.y1 - b.y0;
+    if (x > 0 && x + w > maxW) { x = 0; y += rowH + 80; rowH = 0; }
+    var dx = x - b.x0, dy = y - b.y0;
+    c.forEach(function (i) { var a = S.atoms.get(i); a.x += dx; a.y += dy; });
+    x += w + 90; rowH = Math.max(rowH, h);
+  });
+  commit(); fitAll();
+}
+
+/* ================= history & storage ================= */
+var HIST = [], HI = -1;
+function ser() { return { atoms: Array.from(S.atoms.values()), bonds: Array.from(S.bonds.values()), next: S.next }; }
+function load(d) {
+  S = { atoms: new Map(), bonds: new Map(), next: d.next || 1 };
+  (d.atoms || []).forEach(function (a) { S.atoms.set(a.id, { id: a.id, el: a.el, x: a.x, y: a.y }); });
+  (d.bonds || []).forEach(function (b) { if (S.atoms.has(b.a) && S.atoms.has(b.b)) S.bonds.set(b.id, { id: b.id, a: b.a, b: b.b, o: b.o }); });
+  inval();
+}
+function save() { try { localStorage.setItem(STORE, HIST[HI]); } catch (e) {} }
+function commit() {
+  HIST = HIST.slice(0, HI + 1); HIST.push(JSON.stringify(ser()));
+  if (HIST.length > 100) HIST.shift();
+  HI = HIST.length - 1; save(); renderAll();
+}
+function undo() { if (HI > 0) { HI--; load(JSON.parse(HIST[HI])); save(); renderAll(); } }
+function redo() { if (HI < HIST.length - 1) { HI++; load(JSON.parse(HIST[HI])); save(); renderAll(); } }
+
+/* ================= chemistry analysis ================= */
+function formulaCounts(ids) { var c = {}; ids.forEach(function (i) { var e = elOf(i); c[e] = (c[e] || 0) + 1; }); return c; }
+function formulaOrder(c) {
+  if (c.C) return ["C", "H"].concat(Object.keys(c).filter(function (e) { return e !== "C" && e !== "H"; }).sort()).filter(function (e) { return c[e]; });
+  var ks = Object.keys(c).sort();
+  if (c.N && c.H) return ["N", "H"].concat(ks.filter(function (e) { return e !== "N" && e !== "H"; }));
+  if (c.H) return ["H"].concat(ks.filter(function (e) { return e !== "H"; }));
+  return ks;
+}
+function formulaText(ids) { var c = formulaCounts(ids); return formulaOrder(c).map(function (e) { return e + (c[e] > 1 ? c[e] : ""); }).join(""); }
+function formulaHTML(ids) { var c = formulaCounts(ids); return formulaOrder(c).map(function (e) { return e + (c[e] > 1 ? "<sub>" + c[e] + "</sub>" : ""); }).join(""); }
+function formulaUni(t) { var sub = "₀₁₂₃₄₅₆₇₈₉"; return t.replace(/\d/g, function (d) { return sub[+d]; }); }
+var INORG = { H2: "hydrogen", Cl2: "chlorine", Br2: "bromine", O2: "oxygen", N2: "nitrogen", H2O: "water", NH3: "ammonia", HCl: "hydrogen chloride", HBr: "hydrogen bromide", CO2: "carbon dioxide", H2O2: "hydrogen peroxide", BrCl: "bromine monochloride" };
+
+function groupsOf(ids) {
+  var set = new Set(ids), out = [], taken = new Set();
+  ids.forEach(function (c) {
+    if (elOf(c) !== "C") return;
+    var od = nbrs(c).filter(function (x) { return elOf(x.id) === "O" && x.bond.o === 2; });
+    if (od.length !== 1) return;
+    var O2 = od[0].id;
+    var sO = nbrs(c).filter(function (x) { return elOf(x.id) === "O" && x.bond.o === 1; }).map(function (x) { return x.id; });
+    var acidO = sO.find(function (o) { return nbrs(o).some(function (y) { return isH(y.id); }); });
+    var estO = sO.find(function (o) { return nbrs(o).some(function (y) { return y.id !== c && elOf(y.id) === "C"; }); });
+    var nN = nbrs(c).find(function (x) { return elOf(x.id) === "N" && x.bond.o === 1; });
+    if (acidO != null) { out.push({ k: "carboxyl", atoms: [c, O2, acidO].concat(hOf(acidO)) }); taken.add(acidO); }
+    else if (estO != null) { out.push({ k: "ester", atoms: [c, O2, estO] }); taken.add(estO); }
+    else if (nN) { out.push({ k: "amide", atoms: [c, O2, nN.id] }); taken.add(nN.id); }
+    else out.push({ k: "carbonyl", atoms: [c, O2] });
+  });
+  ids.forEach(function (o) {
+    if (elOf(o) !== "O" || taken.has(o)) return;
+    var ns = nbrs(o); if (ns.some(function (x) { return x.bond.o !== 1; })) return;
+    var hs = ns.filter(function (x) { return isH(x.id); }), cs = ns.filter(function (x) { return elOf(x.id) === "C"; });
+    if (cs.length === 1 && hs.length === 1) out.push({ k: "hydroxyl", atoms: [o, hs[0].id] });
+    else if (cs.length === 2) out.push({ k: "ether", atoms: [o] });
+  });
+  ids.forEach(function (n) {
+    if (elOf(n) !== "N" || taken.has(n)) return;
+    if (nbrs(n).some(function (x) { return elOf(x.id) === "C"; })) out.push({ k: "amine", atoms: [n].concat(hOf(n)) });
+  });
+  S.bonds.forEach(function (b) {
+    if (set.has(b.a) && set.has(b.b) && elOf(b.a) === "C" && elOf(b.b) === "C" && b.o > 1) out.push({ k: b.o === 2 ? "alkene" : "alkyne", atoms: [b.a, b.b] });
+  });
+  ids.forEach(function (x) {
+    var e = elOf(x);
+    if ((e === "Cl" || e === "Br") && nbrs(x).some(function (y) { return elOf(y.id) === "C"; })) out.push({ k: "halo", atoms: [x] });
+  });
+  return out;
+}
+function seriesOf(ids, groups) {
+  if (!ids.some(function (i) { return elOf(i) === "C"; })) return null;
+  var k = new Set(groups.map(function (g) { return g.k; }));
+  var heavy = ids.filter(function (i) { return !isH(i); });
+  var ring = findRing(heavy, heavyN);
+  var main = k.has("carboxyl") ? "Carboxylic acid" : k.has("ester") ? "Ester" : k.has("amide") ? "Amide" : k.has("hydroxyl") ? "Alcohol" :
+    k.has("carbonyl") ? "Aldehyde / ketone" : k.has("amine") ? "Amine" : k.has("ether") ? "Ether" : k.has("alkyne") ? "Alkyne" :
+    k.has("alkene") ? "Alkene" : k.has("halo") ? "Halogenoalkane" : ring ? "Cycloalkane" : "Alkane";
+  if (main === "Carbon dioxide") return null;
+  return main;
+}
+
+/* --- naming (syllabus-level IUPAC) --- */
+function graphFrom(ids, excl, extraH) {
+  var g = { el: new Map(), adj: new Map() };
+  var set = new Set(ids.filter(function (i) { return !excl || !excl.has(i); }));
+  set.forEach(function (i) { g.el.set(i, elOf(i)); g.adj.set(i, []); });
+  S.bonds.forEach(function (b) { if (set.has(b.a) && set.has(b.b)) { g.adj.get(b.a).push({ id: b.b, o: b.o }); g.adj.get(b.b).push({ id: b.a, o: b.o }); } });
+  if (extraH != null) { g.el.set("vh", "H"); g.adj.set("vh", [{ id: extraH, o: 1 }]); g.adj.get(extraH).push({ id: "vh", o: 1 }); }
+  return g;
+}
+function cmpArr(a, b) { for (var i = 0; i < Math.max(a.length, b.length); i++) { if (a[i] == null) return -1; if (b[i] == null) return 1; if (a[i] !== b[i]) return a[i] - b[i]; } return 0; }
+function nameGraph(g) {
+  var E = function (i) { return g.el.get(i); }, N = function (i) { return g.adj.get(i) || []; };
+  var ids = Array.from(g.el.keys());
+  var C = ids.filter(function (i) { return E(i) === "C"; });
+  if (!C.length) return null;
+  var cn = function (i) { return N(i).filter(function (x) { return E(x.id) === "C"; }); };
+  if (findRing(C, function (i) { return cn(i).map(function (x) { return x.id; }); })) return null;
+  for (var q = 0; q < ids.length; q++) { var e0 = E(ids[q]); if (e0 !== "C" && e0 !== "H" && !N(ids[q]).some(function (x) { return E(x.id) === "C"; })) return null; }
+  var pre = new Map(), acid = [], ol = [];
+  function addPre(c, n) { if (!pre.has(c)) pre.set(c, []); pre.get(c).push(n); }
+  for (var ci = 0; ci < C.length; ci++) {
+    var c = C[ci], hasDO = N(c).some(function (x) { return E(x.id) === "O" && x.o === 2; }), xs = N(c);
+    for (var xi = 0; xi < xs.length; xi++) {
+      var x = xs[xi], e = E(x.id);
+      if (e === "H" || e === "C") continue;
+      if (e === "Cl") addPre(c, "chloro");
+      else if (e === "Br") addPre(c, "bromo");
+      else if (e === "O") {
+        var others = N(x.id).filter(function (y) { return y.id !== c; });
+        if (x.o === 2) {
+          var ohO = N(c).find(function (y) { return E(y.id) === "O" && y.o === 1 && N(y.id).length === 2 && N(y.id).some(function (z) { return E(z.id) === "H"; }); });
+          if (!ohO) return null;
+          acid.push(c);
+        } else if (others.length === 1 && E(others[0].id) === "H") { if (!hasDO) ol.push(c); }
+        else return null;
+      } else return null;
+    }
+  }
+  var principal = acid.length ? "acid" : ol.length ? "ol" : null;
+  if (principal === "acid") ol.forEach(function (c) { addPre(c, "hydroxy"); });
+  var P = principal === "acid" ? acid : principal === "ol" ? ol : [];
+  var mb = [];
+  C.forEach(function (c) { cn(c).forEach(function (x) { if (x.o > 1 && c < x.id) mb.push({ a: c, b: x.id, o: x.o }); }); });
+  function alkyl(root, attach) {
+    var prev = attach, cur = root, count = 1;
+    while (true) {
+      if (pre.has(cur)) return null;
+      if (cn(cur).some(function (x) { return x.o !== 1; })) return null;
+      var nx = cn(cur).filter(function (x) { return x.id !== prev; });
+      if (nx.length > 1) return null;
+      if (!nx.length) break;
+      prev = cur; cur = nx[0].id; count++;
+    }
+    return STEM[count] ? STEM[count] + "yl" : null;
+  }
+  var best = null;
+  C.forEach(function (s) {
+    var par = new Map([[s, null]]), qq = [s];
+    while (qq.length) { var u = qq.shift(); cn(u).forEach(function (x) { if (!par.has(x.id)) { par.set(x.id, u); qq.push(x.id); } }); }
+    C.forEach(function (t) {
+      if (t < s) return;
+      var ch = [], w = t; while (w != null) { ch.push(w); w = par.get(w); }
+      var set = new Set(ch);
+      if (P.some(function (c) { return !set.has(c); })) return;
+      if (mb.some(function (m) { return !set.has(m.a) || !set.has(m.b); })) return;
+      var prefixes = [], ok = true;
+      ch.forEach(function (c, i) {
+        (pre.get(c) || []).forEach(function (n) { prefixes.push({ n: n, c: c }); });
+        cn(c).forEach(function (x) { if (!set.has(x.id)) { var nm = alkyl(x.id, c); if (!nm) ok = false; else prefixes.push({ n: nm, c: c }); } });
+      });
+      if (!ok) return;
+      [ch, ch.slice().reverse()].forEach(function (dir) {
+        var pos = new Map(dir.map(function (c, i) { return [c, i + 1]; }));
+        var srt = function (a) { return a.sort(function (p, q) { return p - q; }); };
+        var lo = function (m) { return Math.min(pos.get(m.a), pos.get(m.b)); };
+        var Pl = srt(P.map(function (c) { return pos.get(c); }));
+        var Ul = srt(mb.map(lo));
+        var Dl = srt(mb.filter(function (m) { return m.o === 2; }).map(lo));
+        var Tl = srt(mb.filter(function (m) { return m.o === 3; }).map(lo));
+        var pref = prefixes.map(function (p) { return { n: p.n, l: pos.get(p.c) }; });
+        var Sl = srt(pref.map(function (p) { return p.l; }));
+        var alpha = pref.slice().sort(function (a, b) { return a.n.localeCompare(b.n) || a.l - b.l; }).map(function (p) { return p.l; });
+        var cand = { len: ch.length, npre: pref.length, keys: [Pl, Ul, Dl, Sl, alpha], Pl: Pl, Dl: Dl, Tl: Tl, pref: pref };
+        if (!best || better(cand, best)) best = cand;
+      });
+    });
+  });
+  function better(a, b) {
+    if (a.len !== b.len) return a.len > b.len;
+    if (a.npre !== b.npre) return a.npre > b.npre;
+    for (var i = 0; i < a.keys.length; i++) { var r = cmpArr(a.keys[i], b.keys[i]); if (r) return r < 0; }
+    return false;
+  }
+  if (!best) return null;
+  var n = best.len; if (!STEM[n]) return null;
+  var groups = new Map();
+  best.pref.forEach(function (p) { if (!groups.has(p.n)) groups.set(p.n, []); groups.get(p.n).push(p.l); });
+  var names = Array.from(groups.keys()).sort();
+  var totalPre = best.pref.length, nMB = best.Dl.length + best.Tl.length;
+  var omitS = n === 1 || (n === 2 && totalPre === 1 && !principal);
+  var omitU = n <= 2 || (n === 3 && nMB === 1 && principal !== "ol");
+  var omitP = n <= 2 && best.Pl.length === 1;
+  var preStr = names.map(function (nm) { var ls = groups.get(nm).sort(function (a, b) { return a - b; }); return (omitS ? "" : ls.join(",") + "-") + (MULT[ls.length] || "") + nm; }).join(omitS ? "" : "-");
+  var core = STEM[n];
+  if (!nMB) core += "an";
+  else {
+    var parts = [];
+    if (best.Dl.length) parts.push({ l: best.Dl, w: MULT[best.Dl.length] + "en" });
+    if (best.Tl.length) parts.push({ l: best.Tl, w: MULT[best.Tl.length] + "yn" });
+    if (best.Dl.length > 1 || best.Tl.length > 1) core += "a";
+    core += parts.map(function (p) { return (omitU ? "" : "-" + p.l.join(",") + "-") + p.w; }).join("");
+  }
+  var parent, k = best.Pl.length;
+  if (!principal) parent = core + "e";
+  else if (principal === "ol") parent = k === 1 ? core + (omitP ? "ol" : "-" + best.Pl[0] + "-ol") : core + "e-" + best.Pl.join(",") + "-" + MULT[k] + "ol";
+  else parent = k === 1 ? core + "oic acid" : k === 2 ? core + "edioic acid" : null;
+  if (!parent) return null;
+  return preStr + parent;
+}
+function nameOf(ids) {
+  if (ids.some(function (i) { return free(i) > 0; })) return null;
+  var ft = formulaText(ids);
+  var C = ids.filter(function (i) { return elOf(i) === "C"; });
+  if (!C.length) return INORG[ft] || null;
+  if (ft === "CO2") return "carbon dioxide";
+  var heavy = ids.filter(function (i) { return !isH(i); });
+  var ring = findRing(heavy, heavyN);
+  if (ring) {
+    var allC = heavy.every(function (i) { return elOf(i) === "C"; });
+    var single = ids.every(function (i) { return nbrs(i).every(function (x) { return x.bond.o === 1; }); });
+    if (allC && single && ring.length === C.length && STEM[C.length] && C.length >= 3) return "cyclo" + STEM[C.length] + "ane";
+    return null;
+  }
+  try {
+    var esters = [];
+    C.forEach(function (c) {
+      if (!nbrs(c).some(function (x) { return elOf(x.id) === "O" && x.bond.o === 2; })) return;
+      nbrs(c).forEach(function (x) {
+        if (elOf(x.id) !== "O" || x.bond.o !== 1) return;
+        var r = nbrs(x.id).find(function (y) { return y.id !== c && elOf(y.id) === "C"; });
+        if (r) esters.push({ c: c, o: x.id, r: r.id });
+      });
+    });
+    if (esters.length > 1) return null;
+    if (esters.length === 1) {
+      var es = esters[0], side = new Set([es.r]), st = [es.r];
+      while (st.length) { var u = st.pop(); nbrs(u).forEach(function (y) { if (y.id !== es.o && !side.has(y.id)) { side.add(y.id); st.push(y.id); } }); }
+      // alkyl side: straight chain joined at its end
+      var sc = Array.from(side).filter(function (i) { return elOf(i) === "C"; });
+      if (Array.from(side).some(function (i) { return elOf(i) !== "C" && elOf(i) !== "H"; })) return null;
+      var prev = es.o, cur = es.r, cnt = 1;
+      while (true) {
+        if (nbrs(cur).some(function (y) { return y.bond.o !== 1; })) return null;
+        var nx = nbrs(cur).filter(function (y) { return y.id !== prev && elOf(y.id) === "C"; });
+        if (nx.length > 1) return null;
+        if (!nx.length) break;
+        prev = cur; cur = nx[0].id; cnt++;
+      }
+      if (cnt !== sc.length || !STEM[cnt]) return null;
+      var acidName = nameGraph(graphFrom(ids, side, es.o));
+      if (!acidName || !/[^d]oic acid$/.test(acidName) || /dioic acid$/.test(acidName)) return null;
+      return STEM[cnt] + "yl " + acidName.replace(/oic acid$/, "oate");
+    }
+    return nameGraph(graphFrom(ids));
+  } catch (err) { return null; }
+}
+function signature(ids) {
+  var heavy = ids.filter(function (i) { return !isH(i); });
+  if (!heavy.length) return "H" + ids.length;
+  var lab = new Map();
+  heavy.forEach(function (i) { lab.set(i, elOf(i) + hOf(i).length + "f" + free(i)); });
+  var hsh = function (s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  for (var it = 0; it < 6; it++) {
+    var nl = new Map();
+    heavy.forEach(function (i) {
+      var ns = nbrs(i).filter(function (x) { return !isH(x.id); }).map(function (x) { return x.bond.o + lab.get(x.id); }).sort().join(",");
+      nl.set(i, hsh(lab.get(i) + "|" + ns));
+    });
+    lab = nl;
+  }
+  return heavy.map(function (i) { return lab.get(i); }).sort().join(".");
+}
+function analyze(ids) {
+  var groups = groupsOf(ids);
+  var warnings = {};
+  ids.forEach(function (i) { var f = free(i); if (f > 0) { var e = elOf(i); warnings[e] = (warnings[e] || 0) + 1; } });
+  return {
+    ids: ids, key: keyOf(ids), ftext: formulaText(ids), fhtml: formulaHTML(ids), name: nameOf(ids),
+    series: seriesOf(ids, groups), groups: groups, warnings: warnings, ok: !Object.keys(warnings).length,
+    sig: signature(ids), organic: ids.some(function (i) { return elOf(i) === "C"; })
+  };
+}
+
+/* ================= board rendering ================= */
+var svg = $("svg"), world = $("world"), board = $("board");
+var view = { s: 1, tx: 0, ty: 0 };
+var showGroups = false, erasing = false;
+var drag = null, palTarget = null;
+function applyView() {
+  world.setAttribute("transform", "translate(" + view.tx + " " + view.ty + ") scale(" + view.s + ")");
+  svg.style.backgroundSize = (24 * view.s) + "px " + (24 * view.s) + "px";
+  svg.style.backgroundPosition = view.tx + "px " + view.ty + "px";
+}
+function toWorld(e) { var r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left - view.tx) / view.s, y: (e.clientY - r.top - view.ty) / view.s }; }
+function hitAtom(w, ex) {
+  var best = null, bd = 1e9;
+  S.atoms.forEach(function (a) {
+    if (a.id === ex) return;
+    var d = Math.hypot(a.x - w.x, a.y - w.y);
+    if (d < rad(a.el) + 12 && d < bd) { bd = d; best = a.id; }
+  });
+  return best;
+}
+function renderBoard() {
+  var cs = comps(), s = "", over = "";
+  $("hint").hidden = cs.length > 0;
+  cs.forEach(function (c, i) {
+    var pl = PLATES[i % 4], b = bbox(c), pad = 18, x0 = b.x0 - pad, y0 = b.y0 - pad, w = b.x1 - b.x0 + pad * 2, h = b.y1 - b.y0 + pad * 2, k = keyOf(c);
+    s += '<rect class="plate-bg" data-plate="' + k + '" x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '" rx="22" fill="' + pl.tint + '" stroke="' + pl.line + '" stroke-width="2.5" stroke-dasharray="8 6"/>';
+    var letter = i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
+    over += '<g class="handle" data-plate="' + k + '" transform="translate(' + (x0 + 8) + " " + (y0 - 14) + ')"><rect width="30" height="28" rx="9" fill="' + pl.solid + '" stroke="#1F2A2E" stroke-width="2.5" transform="rotate(-4 15 14)"/><text x="15" y="19.5" text-anchor="middle" font-weight="800" font-size="16" fill="' + pl.txt + '">' + letter + "</text></g>";
+    over += '<g class="handle" data-v3d="' + k + '" transform="translate(' + (x0 + 44) + " " + (y0 - 12) + ')"><rect width="36" height="24" rx="8" fill="#fff" stroke="#1F2A2E" stroke-width="2.5"/><text x="18" y="17" text-anchor="middle" font-weight="800" font-size="13" fill="#1F2A2E">3D</text></g>';
+    over += '<g class="handle" data-dup="' + k + '" transform="translate(' + (x0 + 86) + " " + (y0 - 12) + ')"><rect width="30" height="24" rx="8" fill="#fff" stroke="#1F2A2E" stroke-width="2.5"/><rect x="8" y="5" width="10" height="10" rx="2" fill="none" stroke="#1F2A2E" stroke-width="2"/><rect x="12" y="9" width="10" height="10" rx="2" fill="#FCE883" stroke="#1F2A2E" stroke-width="2"/><title>Duplicate this molecule</title></g>';
+    over += '<g class="handle" data-rot="' + k + '" transform="translate(' + (x0 + w) + " " + y0 + ')"><circle r="15" fill="#fff" stroke="#1F2A2E" stroke-width="2.5"/><path d="M-6 -2a6.5 6.5 0 1 0 2-4.6" fill="none" stroke="#1F2A2E" stroke-width="2.4" stroke-linecap="round"/><path d="M-5.5 -9.5 -4 -6.5 -7.5 -5.5" fill="none" stroke="#1F2A2E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><title>Drag to spin</title></g>';
+  });
+  if (showGroups) {
+    cs.forEach(function (c) {
+      groupsOf(c).forEach(function (g) {
+        var col = GROUP[g.k].col, set = new Set(g.atoms);
+        S.bonds.forEach(function (b) {
+          if (set.has(b.a) && set.has(b.b)) { var A = S.atoms.get(b.a), B = S.atoms.get(b.b); s += '<line x1="' + A.x + '" y1="' + A.y + '" x2="' + B.x + '" y2="' + B.y + '" stroke="' + col + '" stroke-width="30" stroke-linecap="round" opacity=".6"/>'; }
+        });
+        g.atoms.forEach(function (id) { var a = S.atoms.get(id); s += '<circle cx="' + a.x + '" cy="' + a.y + '" r="' + (rad(a.el) + 11) + '" fill="' + col + '" opacity=".6"/>'; });
+      });
+    });
+  }
+  S.bonds.forEach(function (b) {
+    var A = S.atoms.get(b.a), B = S.atoms.get(b.b), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    var offs = b.o === 1 ? [0] : b.o === 2 ? [-4.5, 4.5] : [-7, 0, 7];
+    s += '<line class="bondhit" data-bond="' + b.id + '" x1="' + A.x + '" y1="' + A.y + '" x2="' + B.x + '" y2="' + B.y + '" stroke="transparent" stroke-width="20"/><g pointer-events="none">';
+    offs.forEach(function (o) { s += '<line x1="' + (A.x + nx * o) + '" y1="' + (A.y + ny * o) + '" x2="' + (B.x + nx * o) + '" y2="' + (B.y + ny * o) + '" stroke="#1F2A2E" stroke-width="3.2" stroke-linecap="round"/>'; });
+    s += "</g>";
+  });
+  S.atoms.forEach(function (a) {
+    var r = rad(a.el), warn = free(a.id) > 0;
+    s += '<g class="atom" data-atom="' + a.id + '" transform="translate(' + a.x + " " + a.y + ')"><g' + (shakeId === a.id ? ' class="shake"' : "") + ">";
+    if (warn) s += '<circle r="' + (r + 7) + '" fill="none" stroke="#E2463A" stroke-width="2.5" stroke-dasharray="4 4"/>';
+    if (palTarget === a.id || (drag && drag.type === "link" && drag.target === a.id)) s += '<circle r="' + (r + 8) + '" fill="#FCE883" stroke="#FF8243" stroke-width="3"/>';
+    s += '<circle class="body" r="' + r + '" fill="' + COL[a.el] + '" stroke="#1F2A2E" stroke-width="2.5"/>';
+    if (a.el !== "H") s += '<path d="M' + (-r * .5) + " " + (-r * .45) + "a" + (r * .6) + " " + (r * .6) + ' 0 0 1 ' + (r * .55) + " " + (-r * .25) + '" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2.5" stroke-linecap="round"/>';
+    s += '<text y="' + (a.el.length > 1 ? 5 : 5.5) + '" text-anchor="middle" font-weight="800" font-size="' + (a.el === "H" ? 13 : a.el.length > 1 ? 14 : 16) + '" fill="' + TXT[a.el] + '" pointer-events="none">' + a.el + "</text>";
+    if (warn) s += '<g transform="translate(' + (r * .8) + " " + (-r * .8) + ')"><circle r="8" fill="#E2463A" stroke="#1F2A2E" stroke-width="2"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text></g>';
+    s += "</g></g>";
+  });
+  if (drag && drag.type === "link" && drag.cur) {
+    var A = S.atoms.get(drag.id);
+    if (A) s += '<line x1="' + A.x + '" y1="' + A.y + '" x2="' + drag.cur.x + '" y2="' + drag.cur.y + '" stroke="#FF8243" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" pointer-events="none"/>';
+  }
+  world.innerHTML = s + over;
+}
+
+/* ================= panel ================= */
+var lastAnalyses = [];
+function renderPanel() {
+  var cs = comps(), html = "";
+  lastAnalyses = cs.map(analyze);
+  html += '<h2>Your molecules <span class="pill">' + cs.length + "</span></h2>";
+  if (!cs.length) html += '<div class="empty">Molecules you build appear here with their formula, name and functional groups. Build two or more to compare them.</div>';
+  // comparisons
+  var notes = [], A = lastAnalyses;
+  var list = function (ls) { ls = ls.map(function (l) { return "<b>" + l + "</b>"; }); return ls.length < 3 ? ls.join(" and ") : ls.slice(0, -1).join(", ") + " and " + ls[ls.length - 1]; };
+  var byF = {};
+  A.forEach(function (a, i) { if (a.ok && a.ids.length > 1) (byF[a.ftext] = byF[a.ftext] || []).push(i); });
+  Object.keys(byF).forEach(function (f) {
+    var idxs = byF[f]; if (idxs.length < 2) return;
+    var bySig = {}, order = [];
+    idxs.forEach(function (i) { if (!bySig[A[i].sig]) { bySig[A[i].sig] = []; order.push(A[i].sig); } bySig[A[i].sig].push(i); });
+    order.forEach(function (sg) { var g = bySig[sg]; if (g.length > 1) notes.push('<div class="note">' + list(g.map(letterOf)) + " are the same molecule, just drawn in different places.</div>"); });
+    if (order.length > 1) notes.push('<div class="note iso">' + list(order.map(function (sg) { return letterOf(bySig[sg][0]); })) + " are <b>isomers</b>: same molecular formula (" + A[idxs[0]].fhtml + "), different structures.</div>");
+  });
+  html += notes.join("");
+  A.forEach(function (a, i) {
+    var pl = PLATES[i % 4];
+    html += '<div class="mcard" data-key="' + a.key + '"><div class="mhead"><span class="tag" style="background:' + pl.solid + ";color:" + pl.txt + '">' + letterOf(i) + '</span><span class="formula">' + a.fhtml + "</span></div>";
+    if (a.name) html += '<div class="mname">' + esc(a.name) + "</div>";
+    else html += '<div class="mname none">' + (!a.ok ? "Fix the bonds to see its name." : a.organic ? "This one isn't named in the sandbox." : "") + "</div>";
+    if (a.series) html += '<div class="series">Homologous series: ' + a.series + "</div>";
+    var kinds = []; a.groups.forEach(function (g) { if (kinds.indexOf(g.k) < 0) kinds.push(g.k); });
+    if (kinds.length) html += '<div class="chips">' + kinds.map(function (k) { return '<span class="chip" style="background:' + GROUP[k].col + '">' + GROUP[k].chip + "</span>"; }).join("") + "</div>";
+    Object.keys(a.warnings).forEach(function (e) {
+      var n = a.warnings[e];
+      html += '<div class="warn">⚠ ' + n + " " + NAME[e].toLowerCase() + " atom" + (n > 1 ? "s have" : " has") + " too few bonds (" + NAME[e].toLowerCase() + " needs " + VAL[e] + "). Tap <b>Fill H</b> or add a bond.</div>";
+    });
+    html += '<div class="mbtns"><button class="tbtn" type="button" data-act="3d">3D view</button><button class="tbtn" type="button" data-act="copy">Duplicate</button><button class="tbtn" type="button" data-act="del">Delete</button></div></div>';
+  });
+  if (cs.length && showGroups) html += '<div class="legend">Coloured halos on the board show each functional group.</div>';
+  $("panel").innerHTML = html;
+  $("t-undo").disabled = HI <= 0; $("t-redo").disabled = HI >= HIST.length - 1;
+}
+function letterOf(i) { return i < 26 ? String.fromCharCode(65 + i) : String(i + 1); }
+function renderAll() { renderBoard(); renderPanel(); }
+function compByKey(k) { k = Number(k); return comps().find(function (c) { return keyOf(c) === k; }); }
+
+$("panel").addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-act]"); if (!btn) return;
+  var c = compByKey(btn.closest(".mcard").dataset.key); if (!c) return;
+  var act = btn.dataset.act;
+  if (act === "3d") open3D(c); else if (act === "copy") duplicate(c); else if (act === "del") deleteMol(c);
+});
+
+/* ================= toast ================= */
+var toastT = null;
+function toast(msg, kind) {
+  var t = $("toast"); t.textContent = msg; t.className = "toast show" + (kind ? " " + kind : "");
+  clearTimeout(toastT); toastT = setTimeout(function () { t.className = "toast"; }, kind === "bad" ? 3200 : 2200);
+}
+
+/* ================= board interaction ================= */
+var pointers = new Map(), pinch = null, lastTap = null;
+svg.addEventListener("pointerdown", function (e) {
+  if (e.button && e.button !== 0) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { svg.setPointerCapture(e.pointerId); } catch (er) {}
+  if (pointers.size === 2) {
+    var p = Array.from(pointers.values());
+    pinch = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s: view.s };
+    drag = null; renderBoard(); return;
+  }
+  var w = toWorld(e), t = e.target.closest("[data-atom],[data-bond],[data-plate],[data-rot],[data-v3d],[data-dup]");
+  var base = { sx: e.clientX, sy: e.clientY, moved: false, w0: w };
+  if (!t) { drag = Object.assign(base, { type: "pan", tx: view.tx, ty: view.ty }); return; }
+  var d = t.dataset;
+  if (d.v3d) { drag = Object.assign(base, { type: "v3d", key: d.v3d }); return; }
+  if (d.dup) { drag = Object.assign(base, { type: "dup", key: d.dup }); return; }
+  if (erasing) { drag = Object.assign(base, { type: "erase", t: d }); return; }
+  if (d.atom) drag = Object.assign(base, { type: "atom", id: Number(d.atom) });
+  else if (d.bond) drag = Object.assign(base, { type: "bond", id: Number(d.bond) });
+  else if (d.rot) { var c = compByKey(d.rot), ctr = centroid(c); drag = Object.assign(base, { type: "rot", ids: c, c: ctr, a: Math.atan2(w.y - ctr.y, w.x - ctr.x) }); }
+  else if (d.plate) drag = Object.assign(base, { type: "move", ids: compByKey(d.plate), last: w });
+});
+svg.addEventListener("pointermove", function (e) {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size === 2) {
+    var p = Array.from(pointers.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), r = svg.getBoundingClientRect();
+    zoomTo((p[0].x + p[1].x) / 2 - r.left, (p[0].y + p[1].y) / 2 - r.top, pinch.s * d / pinch.d); return;
+  }
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) {
+    drag.moved = true;
+    if (drag.type === "atom") drag.type = "link";
+    else if (drag.type === "bond") { var b = S.bonds.get(drag.id); drag.type = "move"; drag.ids = comp(b.a); drag.last = drag.w0; }
+  }
+  if (!drag.moved) return;
+  var w = toWorld(e);
+  if (drag.type === "pan") { view.tx = drag.tx + e.clientX - drag.sx; view.ty = drag.ty + e.clientY - drag.sy; applyView(); }
+  else if (drag.type === "link") { drag.cur = w; drag.target = hitAtom(w, drag.id); renderBoard(); }
+  else if (drag.type === "move") {
+    var dx = w.x - drag.last.x, dy = w.y - drag.last.y; drag.last = w;
+    drag.ids.forEach(function (i) { var a = S.atoms.get(i); a.x += dx; a.y += dy; }); renderBoard();
+  } else if (drag.type === "rot") {
+    var ang = Math.atan2(w.y - drag.c.y, w.x - drag.c.x), da = ang - drag.a; drag.a = ang;
+    var co = Math.cos(da), si = Math.sin(da);
+    drag.ids.forEach(function (i) { var a = S.atoms.get(i), x = a.x - drag.c.x, y = a.y - drag.c.y; a.x = drag.c.x + x * co - y * si; a.y = drag.c.y + x * si + y * co; });
+    renderBoard();
+  }
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; return; }
+  var d = drag; drag = null; if (!d) return;
+  if (d.type === "link") { if (d.target != null) connect(d.id, d.target); else renderBoard(); }
+  else if (d.type === "atom") {
+    var a = S.atoms.get(d.id); if (!a) return;
+    var u = used(d.id), v = VAL[a.el];
+    toast(NAME[a.el] + ": " + u + " of " + v + " bond" + (v > 1 ? "s" : "") + (u === v ? " ✓" : " — needs " + (v - u) + " more"), u === v ? "" : "bad");
+  } else if (d.type === "bond") {
+    var now = Date.now();
+    if (lastTap && lastTap.id === d.id && now - lastTap.t < 420) { lastTap = null; cycleBond(d.id); }
+    else lastTap = { id: d.id, t: now };
+  } else if (d.type === "move" || d.type === "rot") { if (d.moved) commit(); }
+  else if (d.type === "dup") { if (!d.moved) { var cd = compByKey(d.key); if (cd) duplicate(cd); } }
+  else if (d.type === "v3d") { if (!d.moved) { var c = compByKey(d.key); if (c) open3D(c); } }
+  else if (d.type === "erase" && !d.moved) {
+    if (d.t.atom) eraseAtom(Number(d.t.atom));
+    else if (d.t.bond) eraseBond(Number(d.t.bond));
+    else if (d.t.plate || d.t.rot) { var cc = compByKey(d.t.plate || d.t.rot); if (cc) deleteMol(cc); }
+  }
+}
+svg.addEventListener("pointerup", endPointer);
+svg.addEventListener("pointercancel", function (e) { pointers.delete(e.pointerId); pinch = null; drag = null; renderBoard(); });
+svg.addEventListener("wheel", function (e) {
+  e.preventDefault(); var r = svg.getBoundingClientRect();
+  zoomTo(e.clientX - r.left, e.clientY - r.top, view.s * Math.exp(-e.deltaY * 0.0015));
+}, { passive: false });
+function zoomTo(cx, cy, s) {
+  s = Math.max(0.35, Math.min(2.5, s));
+  var wx = (cx - view.tx) / view.s, wy = (cy - view.ty) / view.s;
+  view.s = s; view.tx = cx - wx * s; view.ty = cy - wy * s; applyView();
+}
+function fitAll() {
+  var r = svg.getBoundingClientRect();
+  if (!S.atoms.size) { view = { s: r.width < 600 ? 0.72 : 1, tx: r.width / 2, ty: r.height / 2 }; applyView(); return; }
+  var b = bbox(Array.from(S.atoms.keys())), bw = b.x1 - b.x0 + 120, bh = b.y1 - b.y0 + 140;
+  var s = Math.max(0.35, Math.min(1.25, Math.min(r.width / bw, r.height / bh)));
+  view = { s: s, tx: r.width / 2 - (b.x0 + b.x1) / 2 * s, ty: r.height / 2 - (b.y0 + b.y1) / 2 * s }; applyView();
+}
+$("z-in").onclick = function () { var r = svg.getBoundingClientRect(); zoomTo(r.width / 2, r.height / 2, view.s * 1.2); };
+$("z-out").onclick = function () { var r = svg.getBoundingClientRect(); zoomTo(r.width / 2, r.height / 2, view.s / 1.2); };
+$("z-fit").onclick = fitAll;
+
+/* toolbar */
+$("t-undo").onclick = undo;
+$("t-redo").onclick = redo;
+function setErase(on) { erasing = on; $("t-erase").classList.toggle("on", on); board.classList.toggle("erasing", on); if (on) toast("Eraser on: tap an atom, bond or molecule card to remove it."); }
+$("t-erase").onclick = function () { setErase(!erasing); };
+$("t-fill").onclick = fillAll;
+$("t-tidy").onclick = function () { if (!S.atoms.size) return; tidy(); toast("All tidy!", "good"); };
+$("t-groups").onclick = function () { showGroups = !showGroups; this.classList.toggle("on", showGroups); renderAll(); };
+$("t-clear").onclick = function () {
+  if (!S.atoms.size) return;
+  $("mclear").hidden = false;
+};
+$("clear-no").onclick = function () { $("mclear").hidden = true; };
+$("clear-yes").onclick = function () {
+  $("mclear").hidden = true;
+  S = { atoms: new Map(), bonds: new Map(), next: S.next }; inval(); commit(); fitAll();
+};
+document.addEventListener("keydown", function (e) {
+  if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  var mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+  else if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); }
+  else if (!mod && e.key.toLowerCase() === "e" && $("m3d").hidden) setErase(!erasing);
+  else if (e.key === "Escape") { if (!$("m3d").hidden) close3D(); else if (!$("mhelp").hidden) closeHelp(); else if (erasing) setErase(false); }
+});
+
+/* ================= palette ================= */
+var pal = $("palette");
+PALETTE.forEach(function (el) {
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "tile"; b.dataset.el = el;
+  b.title = NAME[el] + " — forms " + VAL[el] + " bond" + (VAL[el] > 1 ? "s" : "") + ". Drag onto the board.";
+  b.innerHTML = '<span class="ball" style="background:' + COL[el] + ";color:" + TXT[el] + '">' + el + "</span><b>" + NAME[el] + "</b><small>" + VAL[el] + " bond" + (VAL[el] > 1 ? "s" : "") + "</small>";
+  pal.appendChild(b);
+});
+var pd = null;
+pal.addEventListener("pointerdown", function (e) {
+  var tile = e.target.closest(".tile"); if (!tile) return;
+  e.preventDefault();
+  dropGhosts();
+  var el = tile.dataset.el, g = document.createElement("div");
+  g.className = "ghost"; g.innerHTML = '<span class="ball" style="background:' + COL[el] + ";color:" + TXT[el] + '">' + el + "</span>";
+  g.style.left = e.clientX + "px"; g.style.top = e.clientY + "px"; g.hidden = true;
+  document.body.appendChild(g);
+  pd = { el: el, g: g, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
+  try { tile.setPointerCapture(e.pointerId); } catch (er) {}
+});
+function dropGhosts() {
+  if (pd) { pd = null; }
+  document.querySelectorAll(".ghost").forEach(function (g) { g.remove(); });
+  if (palTarget != null) { palTarget = null; renderBoard(); }
+}
+function overBoard(e) { var r = svg.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
+window.addEventListener("pointermove", function (e) {
+  if (!pd || e.pointerId !== pd.pid) return;
+  if (!pd.moved && Math.hypot(e.clientX - pd.sx, e.clientY - pd.sy) > 6) { pd.moved = true; pd.g.hidden = false; }
+  pd.g.style.left = e.clientX + "px"; pd.g.style.top = e.clientY + "px";
+  var t = overBoard(e) ? hitAtom(toWorld(e)) : null;
+  if (t !== palTarget) { palTarget = t; renderBoard(); }
+});
+function palEnd(e) {
+  if (!pd || e.pointerId !== pd.pid) return;
+  var p = pd; pd = null; p.g.remove();
+  var tgt = palTarget; palTarget = null;
+  if (e.type === "pointercancel") { renderBoard(); return; }
+  if (!p.moved) { var spot = freeSpot(); addAtomAt(p.el, spot); return; }
+  if (!overBoard(e)) { renderBoard(); return; }
+  if (tgt != null) attachTo(tgt, p.el); else addAtomAt(p.el, toWorld(e));
+}
+window.addEventListener("pointerup", palEnd);
+window.addEventListener("pointercancel", palEnd);
+window.addEventListener("blur", dropGhosts);
+document.addEventListener("visibilitychange", function () { if (document.hidden) dropGhosts(); });
+function addAtomAt(el, w) {
+  var id = addGroup(el, w.x, w.y);
+  clean(comp(id), w); commit();
+}
+function freeSpot() {
+  var r = svg.getBoundingClientRect(), c = { x: (r.width / 2 - view.tx) / view.s, y: (r.height / 2 - view.ty) / view.s };
+  for (var k = 0; k < 400; k++) {
+    var ang = k * 0.9, rr = 22 * Math.sqrt(k) * 3, p = { x: c.x + rr * Math.cos(ang), y: c.y + rr * Math.sin(ang) * 0.7 }, ok = true;
+    S.atoms.forEach(function (a) { if (Math.hypot(a.x - p.x, a.y - p.y) < 120) ok = false; });
+    if (ok) return p;
+  }
+  return c;
+}
+
+/* ================= 3D ================= */
+function v(x, y, z) { return [x, y, z]; }
+function vadd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vmul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vcross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function vlen(a) { return Math.sqrt(vdot(a, a)); }
+function vnorm(a) { var l = vlen(a) || 1; return vmul(a, 1 / l); }
+function vperp(u) { var t = Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]; return vnorm(vcross(u, t)); }
+function vrot(p, ax, ang) { // Rodrigues
+  var c = Math.cos(ang), s = Math.sin(ang);
+  return vadd(vadd(vmul(p, c), vmul(vcross(ax, p), s)), vmul(ax, vdot(ax, p) * (1 - c)));
+}
+var BLT = { "C-C": [1.54, 1.34, 1.2], "C-H": [1.09], "C-O": [1.43, 1.23], "H-O": [0.96], "C-N": [1.47, 1.28, 1.16], "H-N": [1.01], "C-Cl": [1.77], "Br-C": [1.94], "H-H": [0.74], "Cl-Cl": [1.99], "Br-Br": [2.28], "Cl-H": [1.27], "Br-H": [1.41], "O-O": [1.48, 1.21], "N-N": [1.45, 1.25, 1.1], "N-O": [1.4, 1.21] };
+function blen(e1, e2, o) { var t = BLT[[e1, e2].sort().join("-")]; if (!t) return 1.5 - 0.12 * (o - 1); return t[Math.min(o, t.length) - 1]; }
+function idealAngle(id) { var h = hyb(id), e = elOf(id); if (h === "sp") return 180; if (h === "sp2") return 120; return e === "O" ? 104.5 : e === "N" ? 107 : 109.5; }
+var TET = 109.4712 * Math.PI / 180;
+function build3D(ids) {
+  var pos = new Map(), parent = new Map(), queue = [];
+  var heavy = ids.filter(function (i) { return !isH(i); });
+  var root;
+  if (heavy.length) { var bb = longestPath(heavy, heavyN); root = bb[Math.floor((bb.length - 1) / 2)]; } else root = ids[0];
+  pos.set(root, [0, 0, 0]); queue.push(root);
+  var sizeOf = function (id, from) { var s = 1, seen = new Set([from, id]), st = [id]; while (st.length) { var u = st.pop(); heavyN(u).forEach(function (w) { if (!seen.has(w)) { seen.add(w); s++; st.push(w); } }); } return s; };
+  while (queue.length) {
+    var c = queue.shift(), pc = pos.get(c), h = hyb(c), dirs;
+    var kids = nbrs(c).map(function (x) { return x.id; }).filter(function (id) { return !pos.has(id); });
+    if (!kids.length) continue;
+    if (!parent.has(c)) {
+      if (h === "sp") dirs = [[1, 0, 0], [-1, 0, 0]];
+      else if (h === "sp2") dirs = [[1, 0, 0], [-0.5, 0.866, 0], [-0.5, -0.866, 0]];
+      else dirs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(vnorm);
+      if (kids.length === 2 && h === "sp3") dirs = [vnorm([1, 1, 1]), vnorm([-1, 1, -1])];
+      if (kids.length === 1) dirs = [[1, 0, 0]];
+    } else {
+      var p = parent.get(c), u = vnorm(vsub(pos.get(p), pc));
+      var q = nbrs(p).map(function (x) { return x.id; }).find(function (id) { return id !== c && pos.has(id); });
+      var e;
+      if (q != null) { var vv = vsub(pos.get(q), pos.get(p)), vp = vsub(vv, vmul(u, vdot(vv, u))); e = vlen(vp) > 1e-6 ? vmul(vnorm(vp), -1) : vperp(u); }
+      else e = vperp(u);
+      if (h === "sp") dirs = [vmul(u, -1)];
+      else if (h === "sp2") dirs = [0, Math.PI].map(function (k) { return vadd(vmul(u, Math.cos(2.0944)), vmul(vrot(e, u, k), Math.sin(2.0944))); });
+      else dirs = [0, 2.0944, 4.18879].map(function (k) { return vadd(vmul(u, Math.cos(TET)), vmul(vrot(e, u, k), Math.sin(TET))); });
+    }
+    kids.sort(function (a, b) { var ha = isH(a) ? 0 : sizeOf(a, c), hb = isH(b) ? 0 : sizeOf(b, c); return hb - ha; });
+    kids.forEach(function (k, i) {
+      var d = dirs[i] || vnorm([Math.random() - .5, Math.random() - .5, Math.random() - .5]);
+      var o = bondBetween(c, k).o;
+      pos.set(k, vadd(pc, vmul(d, blen(elOf(c), elOf(k), o)))); parent.set(k, c); queue.push(k);
+    });
+  }
+  // relax: bonds, angles (1-3), double-bond planarity (1-4), repulsion
+  var cons = [], pairSet = new Set();
+  var pk = function (a, b) { return a < b ? a + "-" + b : b + "-" + a; };
+  ids.forEach(function (c) {
+    var ns = nbrs(c);
+    ns.forEach(function (x) { if (c < x.id) { cons.push([c, x.id, blen(elOf(c), elOf(x.id), x.bond.o), 1]); pairSet.add(pk(c, x.id)); } });
+    var th = idealAngle(c) * Math.PI / 180;
+    for (var i = 0; i < ns.length; i++) for (var j = i + 1; j < ns.length; j++) {
+      var a = ns[i], b = ns[j], la = blen(elOf(c), elOf(a.id), a.bond.o), lb = blen(elOf(c), elOf(b.id), b.bond.o);
+      cons.push([a.id, b.id, Math.sqrt(la * la + lb * lb - 2 * la * lb * Math.cos(th)), 0.5]); pairSet.add(pk(a.id, b.id));
+    }
+  });
+  S.bonds.forEach(function (b) {
+    if (b.o !== 2 || !pos.has(b.a) || !pos.has(b.b)) return;
+    nbrs(b.a).forEach(function (x) { if (x.id === b.b) return; nbrs(b.b).forEach(function (y) { if (y.id === b.a) return; cons.push([x.id, y.id, vlen(vsub(pos.get(x.id), pos.get(y.id))), 0.4]); pairSet.add(pk(x.id, y.id)); }); });
+  });
+  for (var it = 0; it < 300; it++) {
+    cons.forEach(function (k) {
+      var A = pos.get(k[0]), B = pos.get(k[1]), d = vsub(B, A), l = vlen(d) || 1e-6, corr = (l - k[2]) / l * 0.5 * k[3];
+      pos.set(k[0], vadd(A, vmul(d, corr))); pos.set(k[1], vsub(B, vmul(d, corr)));
+    });
+    if (it % 3 === 0) for (var i2 = 0; i2 < ids.length; i2++) for (var j2 = i2 + 1; j2 < ids.length; j2++) {
+      var a2 = ids[i2], b2 = ids[j2]; if (pairSet.has(pk(a2, b2))) continue;
+      var mn = isH(a2) && isH(b2) ? 2.0 : isH(a2) || isH(b2) ? 2.4 : 2.9;
+      var A2 = pos.get(a2), B2 = pos.get(b2), d2 = vsub(B2, A2), l2 = vlen(d2) || 1e-6;
+      if (l2 < mn) { var cc = (l2 - mn) / l2 * 0.25; pos.set(a2, vadd(A2, vmul(d2, cc))); pos.set(b2, vsub(B2, vmul(d2, cc))); }
+    }
+  }
+  var cen = [0, 0, 0]; pos.forEach(function (p2) { cen = vadd(cen, p2); }); cen = vmul(cen, 1 / pos.size);
+  var atoms = ids.map(function (id) { return { id: id, el: elOf(id), p: vsub(pos.get(id), cen) }; });
+  var idx = new Map(atoms.map(function (a, i) { return [a.id, i]; }));
+  var bonds = []; S.bonds.forEach(function (b) { if (idx.has(b.a) && idx.has(b.b)) bonds.push({ a: idx.get(b.a), b: idx.get(b.b), o: b.o }); });
+  var angles = atoms.filter(function (a) { return !isH(a.id) && nbrs(a.id).length >= 2; }).map(function (a) {
+    var th = idealAngle(a.id); return { i: idx.get(a.id), t: (th % 1 ? th.toFixed(1) : th) + "°" };
+  });
+  var radius = 0; atoms.forEach(function (a) { radius = Math.max(radius, vlen(a.p)); });
+  return { atoms: atoms, bonds: bonds, angles: angles, radius: radius };
+}
+function mmul(A, B) { var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) for (var k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j]; return C; }
+function mapply(M, p) { return [M[0][0] * p[0] + M[0][1] * p[1] + M[0][2] * p[2], M[1][0] * p[0] + M[1][1] * p[1] + M[1][2] * p[2], M[2][0] * p[0] + M[2][1] * p[1] + M[2][2] * p[2]]; }
+function rotX(a) { var c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; }
+function rotY(a) { var c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; }
+function initialR(mol) {
+  // principal axes: widest spread along x, flattest direction toward the viewer
+  var M = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  mol.atoms.forEach(function (a) { for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) M[i][j] += a.p[i] * a.p[j]; });
+  function power(M, seed) { var x = seed; for (var k = 0; k < 60; k++) { var y = mapply(M, x); if (vlen(y) < 1e-9) return seed; x = vnorm(y); } return x; }
+  var e1 = power(M, vnorm([1, 0.3, 0.2])), l1 = vdot(e1, mapply(M, e1));
+  var M2 = M.map(function (r, i) { return r.map(function (x, j) { return x - l1 * e1[i] * e1[j]; }); });
+  var e2 = power(M2, vperp(e1)); e2 = vnorm(vsub(e2, vmul(e1, vdot(e2, e1))));
+  if (vlen(e2) < 0.5 || isNaN(e2[0])) e2 = vperp(e1);
+  var e3 = vcross(e1, e2);
+  return mmul(rotX(-0.3), mmul(rotY(0.35), [e1, e2, e3]));
+}
+function shade(hex, amt) {
+  var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  var f = function (c) { return Math.max(0, Math.min(255, Math.round(amt > 0 ? c + (255 - c) * amt : c * (1 + amt)))); };
+  return "rgb(" + f(r) + "," + f(g) + "," + f(b) + ")";
+}
+var RAD3 = { H: 0.27, C: 0.4, N: 0.38, O: 0.38, Cl: 0.5, Br: 0.56 };
+var panes = [
+  { cv: $("cv0"), sel: $("sel0"), info: $("pi0"), mol: null, key: null, R: null, zoom: 1 },
+  { cv: $("cv1"), sel: $("sel1"), info: $("pi1"), mol: null, key: null, R: null, zoom: 1 }
+];
+var opt = { spin: true, angles: false, labels: true, link: false };
+function draw(p) {
+  var cv = p.cv, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  var ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!p.mol) {
+    ctx.fillStyle = "#56656A"; ctx.font = "700 15px Open Sans, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Pick a molecule to compare", W / 2, H / 2); return;
+  }
+  var m = p.mol, scale = Math.min(W, H) * 0.44 / (m.radius + 0.6) * p.zoom, F = 14;
+  var pr = m.atoms.map(function (a) {
+    var q = mapply(p.R, a.p), k = F / (F - q[2]);
+    return { x: W / 2 + q[0] * scale * k, y: H / 2 - q[1] * scale * k, z: q[2], s: scale * k, a: a };
+  });
+  var items = [];
+  m.bonds.forEach(function (b) { items.push({ z: Math.min(pr[b.a].z, pr[b.b].z) - 0.01, b: b }); });
+  pr.forEach(function (q, i) { items.push({ z: q.z, i: i }); });
+  items.sort(function (a, b) { return a.z - b.z; });
+  items.forEach(function (it) {
+    if (it.b) {
+      var A = pr[it.b.a], B = pr[it.b.b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      var sAvg = (A.s + B.s) / 2, o = it.b.o, w = (o === 1 ? 0.13 : o === 2 ? 0.085 : 0.07) * sAvg, gap = (o === 2 ? 0.1 : 0.14) * sAvg;
+      var offs = o === 1 ? [0] : o === 2 ? [-gap, gap] : [-gap, 0, gap];
+      offs.forEach(function (off) {
+        var ax = A.x + nx * off, ay = A.y + ny * off, bx = B.x + nx * off, by = B.y + ny * off, mx = (ax + bx) / 2, my = (ay + by) / 2;
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#1F2A2E"; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+        ctx.lineWidth = w;
+        ctx.strokeStyle = COL[A.a.el] === "#FFFFFF" ? "#F2F2F2" : COL[A.a.el]; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(mx, my); ctx.stroke();
+        ctx.strokeStyle = COL[B.a.el] === "#FFFFFF" ? "#F2F2F2" : COL[B.a.el]; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(bx, by); ctx.stroke();
+      });
+    } else {
+      var q = pr[it.i], el = q.a.el, r = RAD3[el] * q.s, col = COL[el];
+      var g = ctx.createRadialGradient(q.x - r * 0.35, q.y - r * 0.4, r * 0.1, q.x, q.y, r);
+      g.addColorStop(0, shade(col, 0.6)); g.addColorStop(0.55, el === "H" ? "#F1F1F1" : col); g.addColorStop(1, el === "H" ? "#B9C3C6" : shade(col, -0.35));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#1F2A2E"; ctx.stroke();
+      if (opt.labels && r > 7) {
+        ctx.fillStyle = TXT[el]; ctx.font = "800 " + Math.max(9, Math.round(r * (el === "H" ? 0.95 : 0.8))) + "px Open Sans, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(el, q.x, q.y + 1);
+      }
+    }
+  });
+  if (opt.angles) {
+    m.angles.forEach(function (an) {
+      var q = pr[an.i], r = RAD3[q.a.el] * q.s, tx = q.x + r * 0.9, ty = q.y - r * 1.15;
+      ctx.font = "800 12px Open Sans, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      var tw = ctx.measureText(an.t).width + 12;
+      ctx.fillStyle = "#FCE883"; ctx.strokeStyle = "#1F2A2E"; ctx.lineWidth = 2;
+      roundRect(ctx, tx, ty - 10, tw, 20, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#1F2A2E"; ctx.fillText(an.t, tx + 6, ty + 1);
+    });
+  }
+}
+function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function setPane(p, key) {
+  p.key = key;
+  var c = key != null ? compByKey(key) : null;
+  if (!c) { p.mol = null; p.info.innerHTML = ""; draw(p); return; }
+  p.mol = build3D(c); p.R = initialR(p.mol); p.zoom = 1;
+  var a = analyze(c), i = comps().findIndex(function (cc) { return keyOf(cc) === keyOf(c); });
+  p.info.innerHTML = '<span class="tag" style="display:inline-grid;width:26px;height:26px;font-size:.85rem;margin-right:6px;background:' + PLATES[i % 4].solid + ";color:" + PLATES[i % 4].txt + '">' + letterOf(i) + "</span>" + a.fhtml + (a.name ? " · " + esc(a.name) : "");
+  draw(p);
+}
+function fillSelects(firstKey) {
+  var cs = comps(), opts = cs.map(function (c, i) { var a = analyze(c); return '<option value="' + keyOf(c) + '">' + letterOf(i) + " · " + formulaUni(a.ftext) + (a.name ? " · " + esc(a.name) : "") + "</option>"; }).join("");
+  panes[0].sel.innerHTML = opts;
+  panes[1].sel.innerHTML = '<option value="">Compare with…</option>' + opts;
+  panes[0].sel.value = String(firstKey);
+  panes[1].sel.value = "";
+  var two = cs.length > 1;
+  $("pane1").hidden = !two; $("panes").classList.toggle("one", !two);
+}
+var rafId = null;
+function open3D(c) {
+  $("m3d").hidden = false;
+  fillSelects(keyOf(c));
+  requestAnimationFrame(function () { setPane(panes[0], keyOf(c)); setPane(panes[1], null); loop(); });
+}
+function close3D() { $("m3d").hidden = true; cancelAnimationFrame(rafId); rafId = null; }
+function loop() {
+  if ($("m3d").hidden) return;
+  if (opt.spin) panes.forEach(function (p) { if (p.mol && !p.dragging) p.R = mmul(rotY(0.008), p.R); });
+  panes.forEach(draw);
+  rafId = requestAnimationFrame(loop);
+}
+$("m3d-close").onclick = close3D;
+$("m3d").addEventListener("pointerdown", function (e) { if (e.target === $("m3d")) close3D(); });
+panes.forEach(function (p, pi) {
+  p.sel.addEventListener("change", function () { setPane(p, p.sel.value === "" ? null : Number(p.sel.value)); });
+  var ptr = new Map(), last = null, pz = null;
+  p.cv.addEventListener("pointerdown", function (e) { ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { p.cv.setPointerCapture(e.pointerId); } catch (er) {} last = { x: e.clientX, y: e.clientY }; p.dragging = true;
+    if (ptr.size === 2) { var a = Array.from(ptr.values()); pz = { d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), z: p.zoom }; } });
+  p.cv.addEventListener("pointermove", function (e) {
+    if (!ptr.has(e.pointerId)) return; ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptr.size === 2 && pz) { var a = Array.from(ptr.values()); p.zoom = Math.max(0.4, Math.min(3, pz.z * Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) / pz.d)); return; }
+    var dx = e.clientX - last.x, dy = e.clientY - last.y; last = { x: e.clientX, y: e.clientY };
+    var Rm = mmul(rotX(-dy * 0.01), rotY(dx * 0.01));
+    (opt.link ? panes : [p]).forEach(function (q) { if (q.mol) q.R = mmul(Rm, q.R); });
+  });
+  var up = function (e) { ptr.delete(e.pointerId); if (ptr.size < 2) pz = null; if (!ptr.size) p.dragging = false; var rest = Array.from(ptr.values())[0]; if (rest) last = rest; };
+  p.cv.addEventListener("pointerup", up); p.cv.addEventListener("pointercancel", up);
+  p.cv.addEventListener("wheel", function (e) { e.preventDefault(); p.zoom = Math.max(0.4, Math.min(3, p.zoom * Math.exp(-e.deltaY * 0.0015))); }, { passive: false });
+});
+function toggle(id, key) { $(id).onclick = function () { opt[key] = !opt[key]; this.classList.toggle("on", opt[key]); }; }
+toggle("o-spin", "spin"); toggle("o-angles", "angles"); toggle("o-labels", "labels"); toggle("o-link", "link");
+$("o-reset").onclick = function () { panes.forEach(function (p) { if (p.mol) { p.R = initialR(p.mol); p.zoom = 1; } }); };
+
+/* ================= help ================= */
+function openHelp() { $("mhelp").hidden = false; }
+function closeHelp() { $("mhelp").hidden = true; try { localStorage.setItem(STORE + "-help", "1"); } catch (e) {} }
+$("btn-help").onclick = openHelp; $("help-close").onclick = closeHelp; $("help-go").onclick = closeHelp;
+$("mhelp").addEventListener("pointerdown", function (e) { if (e.target === $("mhelp")) closeHelp(); });
+
+/* ================= start ================= */
+var saved = null;
+try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+if (saved && saved.atoms) load(saved);
+HIST = [JSON.stringify(ser())]; HI = 0;
+renderAll();
+requestAnimationFrame(function () { fitAll(); });
+window.addEventListener("resize", function () { applyView(); });
+var seenHelp = false; try { seenHelp = !!localStorage.getItem(STORE + "-help"); } catch (e) {}
+if (!seenHelp) openHelp();
+
+// test hooks
+window.__ms = { S: function () { return S; }, addGroup: addGroup, connect: connect, cycleBond: cycleBond, attachTo: attachTo, comps: comps, analyze: analyze, comp: comp, clean: clean, commit: commit, eraseAtom: eraseAtom, bondBetween: bondBetween, build3D: build3D, open3D: open3D, hOf: hOf, fillAll: fillAll };
+})();
+</script>
+</body>
+</html>
